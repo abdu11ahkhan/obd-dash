@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OBD Dash</title>
+<meta name="description" content="Live car data on a round display. Download the Android app or use it right here in the browser.">
+<meta name="theme-color" content="#0b0d10">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+  :root { color-scheme: dark;
+    --bg: #0b0d10; --card: #15191f; --card2: #1c2129; --line: #262c36;
+    --fg: #eef1f5; --dim: #8b95a5; --accent: #ff8c00; --ok: #2be07a; --warn: #ff3b3b;
+    --r: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; overflow-x: clip; background: var(--bg); color: var(--fg);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--accent); }
+  button, select, input { font: inherit; color: inherit; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 16px 16px calc(32px + env(safe-area-inset-bottom)); }
+
+  /* landing */
+  .hero { text-align: center; padding: 28px 0 8px; }
+  #heroDial { display: block; margin: 0 auto 18px; border-radius: 50%; box-shadow: 0 10px 40px #0008, 0 0 0 6px #1a1e25; }
+  h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: .5px; }
+  .lead { color: var(--dim); margin: 0 auto 22px; max-width: 520px; }
+  .choices { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+  .choice { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; text-align: left; }
+  .choice h3 { margin: 0 0 4px; font-size: 17px; }
+  .choice p { margin: 0 0 14px; color: var(--dim); font-size: 14px; }
+  .note { background: #2a2110; border: 1px solid #5a4316; border-radius: var(--r); padding: 12px 14px; margin: 14px 0; font-size: 14px; }
+  .note.err { background: #2a1212; border-color: #5a1c1c; }
+
+  /* buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; cursor: pointer;
+    border-radius: 999px; padding: 11px 18px; background: var(--accent); color: #111; font-weight: 650; text-decoration: none; }
+  .btn.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+  .btn.danger { background: var(--warn); color: #fff; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.block { width: 100%; }
+
+  /* app */
+  header.bar { display: flex; align-items: center; gap: 10px; padding: 6px 0 12px; }
+  header.bar h2 { margin: 0; font-size: 18px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warn); flex: none; }
+  .dot.ok { background: var(--ok); } .dot.mid { background: #ffa000; }
+  .status { color: var(--dim); font-size: 13px; margin: -8px 0 12px 20px; }
+  nav.tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 14px; scrollbar-width: none; }
+  nav.tabs button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+  nav.tabs button.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  .grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(140px, 45%), 1fr)); }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 12px 22px; min-height: 118px; position: relative; min-width: 0; }
+  .busStats { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 4px; }
+  .busStats div small { display: block; color: var(--dim); font-size: 12px; }
+  .busStats div b { font-variant-numeric: tabular-nums; }
+  .busStats .bad b { color: var(--warn); }
+  .busLog { font: 12.5px/1.45 ui-monospace, Consolas, monospace; max-height: 420px; overflow: auto; border-top: 1px solid #ffffff1a; margin-top: 8px; padding-top: 6px; }
+  .busLog .f { padding: 2px 4px; }
+  .busLog .f .t { color: var(--dim); }
+  .busLog .f i { display: block; font: 11.5px system-ui, sans-serif; color: var(--dim); font-style: normal; }
+  .busLog .f.chg i { color: var(--accent); font-weight: 650; }
+  .busLog .f.ref i { color: var(--warn); font-weight: 650; }
+  .busLog .mark { background: #6b5a1f55; color: #ffd76a; font-weight: 650; padding: 3px 6px; margin: 2px 0; border-radius: 6px; }
+  .busLog .bnote { color: var(--dim); padding: 2px 4px; }
+  .tile .n { color: var(--dim); font-size: 13px; line-height: 1.25; min-height: 2.5em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .tile .v { font-size: clamp(26px, 8vw, 34px); white-space: nowrap; overflow: hidden; font-weight: 750; font-variant-numeric: tabular-nums; margin-top: 6px; }
+  .tile .u { color: var(--dim); font-size: 13px; }
+  .tile .bar2 { position: absolute; left: 12px; right: 12px; bottom: 10px; height: 4px; background: var(--card2); border-radius: 4px; overflow: hidden; }
+  .tile .bar2 i { display: block; height: 100%; background: var(--accent); }
+  .tile.warn .v { color: var(--warn); } .tile.warn .bar2 i { background: var(--warn); }
+  .gearcard { display: flex; align-items: center; justify-content: space-between; background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--r); padding: 6px 18px; margin-bottom: 10px; }
+  .gearcard b { font-size: 54px; font-weight: 800; }
+  .gearcard .hint { font-size: 30px; margin-right: 10px; }
+  section.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; margin-bottom: 12px; }
+  section.card h3 { margin: 0 0 10px; font-size: 15px; color: var(--accent); font-weight: 650; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; }
+  .row label { flex: 1; min-width: 0; } .row label small { display: block; color: var(--dim); font-size: 12.5px; }
+  select, input[type=number], input[type=text], input[type=password], textarea {
+    background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; max-width: 58%; min-width: 0; }
+  select { cursor: pointer; }
+  option, optgroup { background: #1c2129; color: var(--fg); }
+  optgroup { color: var(--dim); font-style: normal; }
+  .field { display: block; padding: 8px 0; border-top: 1px solid var(--line); color: var(--dim); font-size: 13px; }
+  .field:first-child { border-top: 0; }
+  .field select, .field input, .field textarea { display: block; width: 100%; max-width: none; margin-top: 6px; color: var(--fg); font-size: 15px; }
+  textarea { font-family: ui-monospace, monospace; font-size: 13px !important; resize: vertical; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); background: var(--card2); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+  .chip.on { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 650; }
+  /* round display preview: pinned while you change settings */
+  .stage { --pv: min(240px, 62vw); position: sticky; top: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    margin: 0 -16px 12px; padding: 12px 16px 14px; background: linear-gradient(var(--bg) 85%, #0b0d1000); transition: padding .2s; }
+  .bezel { width: calc(var(--pv) + 24px); height: calc(var(--pv) + 24px); border-radius: 50%; display: grid; place-items: center; flex: none;
+    background: radial-gradient(circle at 35% 25%, #3a404b, #14171c 55%, #07080a); box-shadow: 0 12px 34px #000c, inset 0 1px 2px #fff2;
+    transition: width .2s, height .2s; }
+  #preview { width: var(--pv); height: var(--pv); border-radius: 50%; display: block; box-shadow: 0 0 0 2px #000, inset 0 0 0 1px #000;
+    transition: width .2s, height .2s; }
+  .stageInfo { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; min-width: 0; }
+  .stageInfo b { font-size: 15px; }
+  .rpmTry { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13px; margin-top: 4px; }
+  .rpmTry input { width: 150px; }
+  .stage.compact { --pv: 116px; flex-direction: row; justify-content: center; gap: 14px; padding: 8px 16px 10px; }
+  .stage.compact .bezel { width: calc(var(--pv) + 12px); height: calc(var(--pv) + 12px); }
+  .stage.compact .stageInfo { align-items: flex-start; text-align: left; }
+  .stage.compact .rpmTry input { width: 110px; }
+  @media (min-width: 820px) {
+    .wrap { max-width: 1060px; }
+    #displayPane:not(.hidden) { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; align-items: start; }
+    .stage, .stage.compact { --pv: 270px; top: 12px; margin: 0; padding: 18px 12px; flex-direction: column; background: var(--card);
+      border: 1px solid var(--line); border-radius: var(--r); }
+    .stage.compact .bezel { width: calc(var(--pv) + 24px); height: calc(var(--pv) + 24px); }
+    .stage.compact .stageInfo { align-items: center; text-align: center; }
+  }
+  .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 30px); opacity: 0;
+    background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-weight: 600; transition: .2s; pointer-events: none; z-index: 9; max-width: 90vw; text-align: center; }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+  .btnrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .adStatus { display: flex; align-items: center; gap: 10px; }
+  .tip { background: #2a2110; border: 1px solid #5a4316; border-radius: 10px; padding: 10px 12px; font-size: 13.5px; margin: 10px 0 0; }
+  .adRow { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .adRow:first-child { margin-top: 10px; }
+  .adRow .nm { flex: 1; min-width: 0; } .adRow .nm b { display: block; overflow-wrap: anywhere; }
+  .adRow .nm small { color: var(--dim); font-size: 12.5px; }
+  .sig { display: inline-flex; gap: 2px; align-items: flex-end; height: 14px; margin-right: 6px; vertical-align: middle; }
+  .sig i { width: 3px; background: var(--line); border-radius: 1px; } .sig i.on { background: var(--ok); }
+  .badge { font-size: 11px; padding: 2px 7px; border-radius: 99px; background: var(--card2); border: 1px solid var(--line); color: var(--dim); margin-left: 6px; vertical-align: middle; }
+  .badge.ok { color: var(--ok); border-color: #1d5a36; } .badge.acc { color: var(--accent); border-color: #5a3a10; }
+  details.more { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+  details.more summary { cursor: pointer; color: var(--fg); font-weight: 600; padding: 4px 0; }
+  .chip .x { margin-left: 6px; color: var(--dim); }
+  .mon { display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .perfBig { text-align: center; }
+  .perfSpeed b { font-size: clamp(64px, 22vw, 96px); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+  .perfSpeed span { color: var(--dim); margin-left: 6px; }
+  .perfPhase { font-size: 17px; font-weight: 650; color: var(--accent); margin: 6px 0 12px; min-height: 1.4em; }
+  .perfStats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
+  .perfStats div { background: var(--card2); border-radius: 10px; padding: 8px 4px; min-width: 0; }
+  .perfStats small { display: block; color: var(--dim); font-size: 11.5px; } .perfStats b { font-size: 16px; font-variant-numeric: tabular-nums; }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .tbl td { padding: 7px 0; border-top: 1px solid var(--line); } .tbl td:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 650; }
+  .tile .ns { color: var(--dim); font-size: 12px; }
+  .feat { padding: 10px 0; border-top: 1px solid var(--line); } .feat p { margin: 4px 0 0; color: var(--dim); font-size: 14px; }
+  #toyDetails summary { cursor: pointer; padding: 2px 0; }
+  .svcBig { font-size: 20px; font-weight: 750; margin: 0 0 6px; }
+  .svcBar { height: 6px; background: var(--card2); border-radius: 3px; overflow: hidden; margin-bottom: 4px; } .svcBar i { display: block; height: 100%; }
+  .inl { display: flex; gap: 8px; align-items: center; } .inl input { flex: 1; min-width: 0; max-width: none; }
+  .btn.small { padding: 6px 12px; font-size: 13px; flex: none; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .switch { appearance: none; width: 46px; height: 26px; border-radius: 26px; background: var(--card2); border: 1px solid var(--line);
+    position: relative; cursor: pointer; flex: none; transition: .15s; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--dim); transition: .15s; }
+  .switch:checked { background: var(--accent); border-color: var(--accent); }
+  .switch:checked::after { left: 22px; background: #111; }
+  .presets { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(132px, 45%), 1fr)); }
+  .preset { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; background: var(--card2);
+    border: 2px solid var(--line); border-radius: 12px; padding: 10px 8px; cursor: pointer; min-width: 0; }
+  .preset canvas { border-radius: 50%; margin-bottom: 4px; }
+  .preset b { font-size: 14px; }
+  .preset small { color: var(--dim); display: block; font-size: 12px; line-height: 1.3; }
+  .preset.on { border-color: var(--accent); }
+  .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+  .swatches button { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; color: #111; font-size: 14px; outline: 1px solid #0006; }
+  .swatches button.on { border-color: var(--fg); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .seg button { border: 0; background: transparent; padding: 7px 12px; cursor: pointer; }
+  .seg button.on { background: var(--fg); color: var(--bg); }
+  .save { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 8px; justify-content: center; margin-top: 8px; z-index: 5; }
+  .save .btn { box-shadow: 0 8px 30px #000a; }
+  .code { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .code span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .code b { font-family: ui-monospace, monospace; min-width: 58px; }
+  .code span { color: var(--dim); }
+  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 14px; }
+  .kv dt { color: var(--dim); } .kv dd { margin: 0; word-break: break-all; }
+  progress { width: 100%; height: 10px; accent-color: var(--accent); }
+  .muted { color: var(--dim); font-size: 13px; }
+  .hidden { display: none !important; }
+  footer { text-align: center; color: var(--dim); font-size: 12.5px; margin-top: 28px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===================================================== landing -->
+  <div id="landing">
+    <div class="hero">
+      <canvas id="heroDial" width="170" height="170"></canvas>
+      <h1>OBD Dash</h1>
+      <p class="lead">Live car data on a round display. Change themes, choose values, read fault codes, time 0–100 runs and update the display – from the app or right here in your browser.</p>
+    </div>
+
+    <div class="choices">
+      <div class="choice">
+        <h3>📱 Android app</h3>
+        <p>Full features: performance timing, trip logging with GPS, phone alerts, gear calibration.</p>
+        <a class="btn block" href="https://github.com/abdu11ahkhan/obd-dash/releases/latest/download/obd-dash.apk">Download APK</a>
+        <p class="muted" style="margin:8px 0 0">Older 32-bit phone? <a href="https://github.com/abdu11ahkhan/obd-dash/releases/latest/download/obd-dash-armv7.apk">armv7 build</a></p>
+      </div>
+      <div class="choice">
+        <h3>🌐 Use in the browser</h3>
+        <p>No install. Live values, display themes &amp; values, fault codes, display updates. iPhone, Android, PC.</p>
+        <button class="btn block" id="connectBtn">Connect to display</button>
+        <p class="muted" style="margin:8px 0 0">Bluetooth must be on. Stand close to the display. <a href="?demo">Try the demo</a></p>
+      </div>
+    </div>
+
+    <div class="note hidden" id="iosNote">
+      <b>iPhone / iPad:</b> Safari can't use Bluetooth. Install the free
+      <a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055">Bluefy</a> browser and open
+      <b id="siteUrl"></b> in it – everything else works the same.
+    </div>
+    <div class="note hidden" id="noBtNote">
+      This browser can't use Bluetooth. Use <b>Chrome</b> or <b>Edge</b> on Android, Windows, Mac or ChromeOS
+      (or <b>Bluefy</b> on iPhone).
+    </div>
+  </div>
+
+  <!-- ===================================================== app -->
+  <div id="app" class="hidden">
+    <header class="bar">
+      <span class="dot" id="dot"></span>
+      <h2 id="devName">OBD-Dash</h2>
+      <button class="btn ghost" id="disconnectBtn">Disconnect</button>
+    </header>
+    <div class="status" id="status">Connecting…</div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="live" class="on">Live</button>
+      <button data-tab="perf" id="perfTab">Perf</button>
+      <button data-tab="display">Display</button>
+      <button data-tab="car">Car</button>
+      <button data-tab="trips">Trips</button>
+      <button data-tab="update">Update</button>
+    </nav>
+
+    <!-- live -->
+    <div data-pane="live">
+      <div class="gearcard hidden" id="gearCard"><span>Gear</span><span><span class="hint" id="gearHint"></span><b id="gearNow">–</b></span></div>
+      <div class="note err hidden" id="alertBanner"></div>
+      <div class="note hidden" id="liveTip"></div>
+      <div class="grid" id="tiles"></div>
+      <p class="muted" id="liveEmpty">Waiting for values…</p>
+      <section class="card" style="margin-top:12px">
+        <h3>More values on this page</h3>
+        <p class="muted" style="margin-top:0">The display also reads these for you (up to 8), next to what's on its screen.</p>
+        <div class="chips" id="watchChips"></div>
+        <label class="field">Add a value<select id="watchAdd"></select></label>
+        <div class="row"><label>Alerts<small>Sound, vibration and a notification when a value goes into the red</small></label><input type="checkbox" class="switch" id="alertsOn"></div>
+      </section>
+    </div>
+
+    <!-- performance -->
+    <div data-pane="perf" class="hidden">
+      <section class="card perfBig">
+        <div class="perfSpeed"><b id="pfSpeed">0</b><span id="pfUnit">km/h</span></div>
+        <div class="perfPhase" id="pfPhase">Choose a test</div>
+        <div class="perfStats">
+          <div><small>Time</small><b id="pfTime">0.00 s</b></div>
+          <div><small>Distance</small><b id="pfDist">0 m</b></div>
+          <div><small>G</small><b id="pfG">0.00</b></div>
+          <div><small>Power (est.)</small><b id="pfHp">0 hp</b></div>
+        </div>
+        <div class="btnrow" style="justify-content:center">
+          <button class="btn" id="pfLaunch">Start 0–100 timing</button>
+          <button class="btn ghost" id="pfBrake">Braking test</button>
+          <select id="pfBrakeFrom" aria-label="Braking from"><option value="100">from 100</option><option value="80">from 80</option><option value="60">from 60</option></select>
+          <button class="btn danger hidden" id="pfStop">Stop</button>
+        </div>
+        <p class="muted" id="pfRate" style="text-align:center;margin:8px 0 0"></p>
+      </section>
+      <section class="card">
+        <h3>This run</h3>
+        <div id="pfTimes"><p class="muted">Start a test, stop the car, then accelerate hard. Times are measured on the display from speed readings – the faster your car's ECU answers, the more accurate (10+ readings a second is good).</p></div>
+      </section>
+      <section class="card">
+        <h3>Best overtaking times</h3>
+        <div id="pfRolling"><p class="muted">Measured automatically while a test is running.</p></div>
+      </section>
+      <section class="card">
+        <h3>History</h3>
+        <div id="pfHistory"></div>
+        <div class="row"><label>Car weight with driver<small>For the power estimate</small></label><input type="number" id="pfMass" min="500" max="4000" step="10" style="width:110px"></div>
+      </section>
+      <p class="muted">⚠ Only on closed roads or a track. Keep your eyes on the road – the display shows the results too.</p>
+    </div>
+
+    <!-- trips -->
+    <div data-pane="trips" class="hidden">
+      <section class="card">
+        <h3>Record a trip</h3>
+        <p class="muted" style="margin-top:0">Saves every value once a second (and GPS position if you allow it) in this browser. Keep this page open on screen while driving.</p>
+        <div class="row"><label>Include GPS<small>Route and GPS speed</small></label><input type="checkbox" class="switch" id="recGps" checked></div>
+        <button class="btn block" id="recBtn">Start recording</button>
+        <p class="muted" id="recInfo"></p>
+      </section>
+      <section class="card">
+        <h3>Saved trips</h3>
+        <div id="tripList"></div>
+      </section>
+    </div>
+
+    <!-- display -->
+    <div data-pane="display" class="hidden" id="displayPane">
+      <div class="stage" id="stage">
+        <div class="bezel"><canvas id="preview"></canvas></div>
+        <div class="stageInfo">
+          <b id="previewTitle"></b>
+          <span class="muted" id="previewNote"></span>
+          <label class="rpmTry" id="rpmTry">Try RPM <input type="range" id="rpmSim" min="0" max="9000" step="50" value="3200"></label>
+        </div>
+      </div>
+      <div class="settings">
+      <section class="card">
+        <h3>Ready-made themes</h3>
+        <div class="presets" id="presets"></div>
+      </section>
+      <section class="card">
+        <h3>Layout</h3>
+        <div class="chips" id="layouts"></div>
+        <p class="muted" id="layoutDesc" style="margin:8px 0 0"></p>
+      </section>
+      <section class="card">
+        <h3>Values on the display</h3>
+        <div id="slots"></div>
+      </section>
+      <section class="card">
+        <h3>Colours</h3>
+        <div class="row"><label>Theme</label><select id="palette"></select></div>
+        <div class="row" style="display:block"><label>Accent colour</label><div class="swatches" id="accents" style="margin-top:8px"></div></div>
+        <div class="row" style="display:block"><label>Brightness</label><input type="range" id="bright" min="10" max="255"></div>
+      </section>
+      <section class="card">
+        <h3>Alerts on the display</h3>
+        <div class="row"><label>Shift light<small>Flashes at this RPM</small></label><input type="checkbox" class="switch" id="shiftOn"></div>
+        <div class="row" id="shiftRow"><label>RPM <b id="shiftVal"></b></label><input type="range" id="shiftRpm" min="2000" max="9000" step="100" style="max-width:60%"></div>
+        <div class="row"><label>Speed warning</label><input type="checkbox" class="switch" id="speedOn"></div>
+        <div class="row" id="speedRow"><label>Above <b id="speedVal"></b></label><input type="range" id="speedLimit" min="30" max="250" step="5" style="max-width:60%"></div>
+        <div class="row"><label>Auto-sleep<small>Screen off 2 min after the engine stops</small></label><input type="checkbox" class="switch" id="autoSleep"></div>
+        <div class="row"><label>Start-up sweep<small>Gauges sweep to full and back when the car comes on</small></label><input type="checkbox" class="switch" id="sweepOn"></div>
+        <div class="row"><label>Imperial units<small>mph, °F, psi</small></label><input type="checkbox" class="switch" id="imperial"></div>
+      </section>
+      <section class="card">
+        <h3>Manual gearbox</h3>
+        <div class="row"><label>Gear indicator<small>Learns your gear ratios while you drive</small></label><input type="checkbox" class="switch" id="gearInd"></div>
+        <div class="row"><label>Number of gears</label><select id="numGears"></select></div>
+        <div class="row"><label>Shift-up hint<small id="hintDesc"></small></label><input type="checkbox" class="switch" id="hintOn"></div>
+        <div class="row" id="hintRow"><label>RPM <b id="hintVal"></b></label><input type="range" id="shiftHint" min="1500" max="8000" step="100" style="max-width:60%"></div>
+        <div class="row"><label>Learned gears<small id="gearLearn">–</small></label><button class="btn ghost small" id="gearReset">Re-learn</button></div>
+      </section>
+      <section class="card">
+        <h3>Multiple displays</h3>
+        <div class="row"><label>This display<small id="roleDesc"></small></label>
+          <div class="seg" id="roleSeg"><button data-role="0">Main</button><button data-role="1">Extra</button></div></div>
+        <p class="muted">The <b>main</b> display talks to the car. <b>Extra</b> displays connect to the main one and each show their own values (up to 3). Connect to each display here to set its theme and values.</p>
+      </section>
+      <div class="save hidden" id="saveBar"><button class="btn ghost" id="discardBtn" style="background:var(--card)">Undo</button><button class="btn" id="saveBtn">Send to display</button></div>
+      </div>
+    </div>
+
+    <!-- car -->
+    <div data-pane="car" class="hidden">
+      <div class="note hidden" id="extraNote">This is an extra display. Fault codes and car info come from the main display – connect to “OBD-Dash” for those.</div>
+      <section class="card" id="adapterCard">
+        <h3>OBD adapter</h3>
+        <div class="adStatus"><span class="dot" id="adDot"></span><b id="adStatus">–</b></div>
+        <p class="tip hidden" id="adTip"></p>
+        <dl class="kv" style="margin:10px 0"><dt>Using</dt><dd id="adCurrent">–</dd></dl>
+        <div class="btnrow">
+          <button class="btn" id="adFind">Find adapters</button>
+          <button class="btn ghost" id="adReconnect">Reconnect</button>
+          <button class="btn ghost" id="adAuto">Auto-detect</button>
+        </div>
+        <div id="adList"></div>
+        <details class="more">
+          <summary>Wi-Fi adapter (WiFi_OBDII…)</summary>
+          <p class="muted">Only for Wi-Fi ELM327 adapters. Bluetooth LE adapters show up under “Find adapters”. Classic-Bluetooth-only adapters can't work with the display.</p>
+          <label class="field">Network name<input type="text" id="wifiSsid" placeholder="WiFi_OBDII" autocomplete="off"></label>
+          <label class="field">Password (usually none)<input type="password" id="wifiPass" autocomplete="new-password"></label>
+          <label class="field">Adapter IP (leave empty for automatic)<input type="text" id="wifiHost" placeholder="192.168.0.10" autocomplete="off"></label>
+          <div class="btnrow" style="margin-top:6px">
+            <button class="btn" id="wifiBtn">Use Wi-Fi adapter</button>
+            <button class="btn ghost" id="bleBtn">Back to Bluetooth</button>
+          </div>
+        </details>
+      </section>
+      <section class="card" id="svcCard">
+        <h3>Service reminder</h3>
+        <div id="svcBody"><p class="muted">Needs display firmware 1.6 – update it on the Update tab.</p></div>
+      </section>
+      <section class="card" id="toyCard">
+        <details id="toyDetails">
+          <summary><b>Toyota &amp; Lexus: hidden built-in features</b><br><small class="muted">Auto-lock, mirror folding, window closing</small></summary>
+          <div class="feat"><b>🔒 Lock the doors when you drive off</b><p>Toyotas of this era (Auris 2013–2018 included) have speed-linked door locking built in, usually switched off. On many models you can switch it on yourself: close all doors, turn the ignition ON, then within 10 seconds hold the driver's door lock switch for about 5 seconds until the locks cycle. Check “Automatic door locking and unlocking” in your owner's manual for your exact steps. If it doesn't respond, any Toyota dealer or a shop with Toyota Techstream can switch it on in a few minutes.</p></div>
+          <div class="feat"><b>🪟 Close the windows from the key</b><p>Many Toyotas close all windows if you hold the lock button on the key for about 3 seconds. Try it – if nothing happens, it's a body computer setting a Techstream shop can enable.</p></div>
+          <div class="feat"><b>🪞 Fold the mirrors when you lock</b><p>If your Auris has power-folding mirrors, folding on lock is a body computer setting on many Toyotas (Techstream). Cars without it can use a small plug-in mirror-fold module.</p></div>
+          <div class="feat"><b>⏱ Needle sweep</b><p>The round display sweeps its gauge whenever the car comes on (Display tab → Start-up sweep). The car's own instrument needles would need dealer cluster coding.</p></div>
+          <p class="muted"><i>These are switched on once inside the car's own computers, so they keep working when the display is unplugged and the car is locked.</i></p>
+        </details>
+      </section>
+      <section class="card hidden" id="actCard">
+        <h3>Car commands (advanced)</h3>
+        <p class="muted" style="margin-top:0">Send a diagnostic command to one of the car's modules – by tap, or automatically (above a speed, at engine start, when stopped). Use only commands known for your exact car, e.g. from an owners' forum, and test each one with the car parked first.</p>
+        <div id="actList"></div>
+        <details class="more" id="actForm">
+          <summary id="actFormTitle">Add command</summary>
+          <label class="field">Name<input type="text" id="acName" maxlength="23" placeholder="Lock doors at 15 km/h"></label>
+          <label class="field">When<select id="acTrig"><option value="0">Only when I tap Run</option><option value="1">When speed goes above…</option><option value="2">When the engine starts</option><option value="3">After driving, when stopped for…</option></select></label>
+          <label class="field" id="acArgRow"><span id="acArgLabel">Speed (km/h)</span><input type="number" id="acArg" min="1" max="300" value="15"></label>
+          <div class="row"><label>Automatic trigger on</label><input type="checkbox" class="switch" id="acOn" checked></div>
+          <label class="field">Module address (header)<input type="text" id="acHdr" placeholder="750" value="750"></label>
+          <label class="field">Sub-address (optional)<input type="text" id="acCea" placeholder="40" value="40"></label>
+          <label class="field">Commands<textarea id="acCmds" rows="2" placeholder="Hex requests separated by spaces, W500 = wait 500 ms"></textarea></label>
+          <p class="muted">Toyota modules are usually reached at header 750 with a sub-address (main body = 40). The display reports Done, Refused (the module said no) or No answer.</p>
+          <div class="btnrow"><button class="btn" id="acSave">Save to display</button><button class="btn ghost" id="acCancel">Cancel</button></div>
+        </details>
+      </section>
+      <section class="card hidden" id="busCard">
+        <h3>Bus recorder</h3>
+        <p class="muted" style="margin-top:0">Learn commands from your own car. The adapter only listens: nothing is sent to the car. Plug the adapter and a dealer tool (e.g. Techstream) into an OBD Y-splitter, start recording, change one setting in the tool and add a mark. Or record while pressing a button in the car (many cars keep that traffic off the OBD port).</p>
+        <div id="busSetup">
+          <label class="field">Listen to<select id="busFilter">
+            <option value="0">Diagnostic messages (7xx)</option>
+            <option value="1">Toyota body module (750 / 758)</option>
+            <option value="2">Everything</option>
+            <option value="3">Custom ID and mask</option>
+          </select></label>
+          <p class="muted" id="busHelp"></p>
+          <div id="busCustom" class="hidden" style="display:flex;gap:10px">
+            <label class="field" style="flex:1">ID<input type="text" id="busId" value="7E0" maxlength="8"></label>
+            <label class="field" style="flex:1">Mask<input type="text" id="busMask" value="7F8" maxlength="8"></label>
+          </div>
+        </div>
+        <div class="btnrow">
+          <button class="btn" id="busStart">Start recording</button>
+          <button class="btn ghost hidden" id="busMark">Mark</button>
+          <button class="btn ghost" id="busSave">Download</button>
+          <button class="btn ghost" id="busClear">Clear</button>
+        </div>
+        <p class="muted hidden" id="busPaused">Live values pause while recording: the adapter is only listening.</p>
+        <div class="busStats" id="busStats"></div>
+        <div class="row"><label>Only writes, resets and refusals</label><input type="checkbox" class="switch" id="busOnly"></div>
+        <div class="busLog" id="busLog"></div>
+      </section>
+      <section class="card" id="codesCard">
+        <h3>Fault codes</h3>
+        <div class="btnrow">
+          <button class="btn" id="readCodes">Read codes</button>
+          <button class="btn ghost" id="clearCodes">Clear codes</button>
+          <button class="btn ghost" id="readFF">Freeze frame</button>
+        </div>
+        <div id="codes" style="margin-top:10px"></div>
+        <div id="ff"></div>
+      </section>
+      <section class="card" id="rdyCard">
+        <h3>Emissions readiness</h3>
+        <div id="rdy"><p class="muted">Available once the car is connected.</p></div>
+      </section>
+      <section class="card">
+        <h3>Vehicle</h3>
+        <dl class="kv" id="info"></dl>
+      </section>
+      <section class="card hidden" id="customCard">
+        <h3>Extra values for your car</h3>
+        <p class="muted" style="margin-top:0">Manufacturer values (gearbox temperature, DPF soot, EV battery…) that standard OBD doesn't cover. Paste lines in Torque Pro CSV format – find them online for your make and model. Up to 12.</p>
+        <div id="customList"></div>
+        <label class="field">Paste Torque lines<textarea id="importText" rows="4" placeholder="Name, Short name, ModeAndPID, Equation, Min, Max, Unit, Header&#10;Trans temp,TRANS,221310,A-40,0,150,°C,7E1"></textarea></label>
+        <button class="btn" id="importBtn">Add to display</button>
+      </section>
+    </div>
+
+    <!-- update -->
+    <div data-pane="update" class="hidden">
+      <section class="card">
+        <h3>Display firmware</h3>
+        <dl class="kv">
+          <dt>Installed</dt><dd id="fwNow">–</dd>
+          <dt>Latest</dt><dd id="fwLatest">checking…</dd>
+        </dl>
+        <p class="muted" id="fwNotes"></p>
+        <button class="btn" id="fwBtn" disabled>Update display</button>
+        <div id="fwProg" class="hidden" style="margin-top:12px"><progress id="fwBar" max="1" value="0"></progress><div class="muted" id="fwStage"></div></div>
+        <p class="muted">Sent over Bluetooth. Keep this page open, the phone near the display and the ignition on (about 3 minutes). If it gets interrupted, the display keeps its old firmware.</p>
+      </section>
+    </div>
+  </div>
+
+  <div class="note err hidden" id="error"></div>
+  <div class="toast" id="toast"></div>
+  <footer>OBD Dash · <a href="https://github.com/abdu11ahkhan/obd-dash/releases/latest">all downloads</a> · <a href="design-brief.txt">design brief</a></footer>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script src="more.js"></script>
+</body>
+</html>

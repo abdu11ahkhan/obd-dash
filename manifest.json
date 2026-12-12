@@ -1,0 +1,8 @@
+{
+  "version": "1.10.2",
+  "app": "1.10.2",
+  "fw": "1.10.2",
+  "fw_md5": "aa70457862235bdb5c4410cc60c42824",
+  "fw_size": 1602752,
+  "notes": "Live fuel: L/h, L/100 km and km/L now, fuel used this drive, tank litres, level and range (Toyota/Lexus tank reading from the instrument cluster). Display redesign: readable labels on every theme, bigger numbers, and three new layouts: Needle, Trio and Bars. Fixed trips recorded twice at once (wrong map); old trips are repaired when opened."
+}
