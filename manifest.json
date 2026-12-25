@@ -1,0 +1,8 @@
+{
+  "version": "1.21.0",
+  "app": "1.21.0",
+  "fw": "1.17.0",
+  "fw_md5": "23c0f8712fe5f8922e3af3b47e6f58a1",
+  "fw_size": 1889600,
+  "notes": "Four main screens: Drive, Health, Heat and Fuel. Press the button to go through them. They change to suit your car: automatic, manual, petrol, diesel, hybrid or electric. The display now looks for extra values such as gearbox, oil and drive battery temperature on 19 groups of makes. Set the car type and make under Car, Vehicle profile if it guesses wrong. Update the app first, then the display. The extra values and electric cars have not been tried on real cars yet, so please report what is wrong."
+}

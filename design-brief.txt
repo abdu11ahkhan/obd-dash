@@ -1,0 +1,223 @@
+OBD DASH: DESIGN BRIEF
+======================
+Copy everything below into ChatGPT (or any design tool) and ask for a new UI design.
+
+----------------------------------------------------------------------
+PROMPT
+----------------------------------------------------------------------
+You are a senior product designer. Please redesign the UI of "OBD Dash". It is
+a car gauge product with two parts:
+
+  1. A small ROUND DISPLAY that sits on the car's dashboard. It is 1.28 inches,
+     240 x 240 pixels, and circular, so the corners are not visible. It
+     connects by Bluetooth to a cheap ELM327 OBD-II adapter plugged into the
+     car, and shows live values such as RPM, speed, temperatures and boost.
+  2. An ANDROID PHONE APP (Flutter, Material 3). The app connects to the round
+     display by Bluetooth. It sets up the display, shows every value live, and
+     adds performance timing, trip logs, fault codes and more.
+
+It must work for every car brand. Users range from everyday drivers (economy,
+hybrid) to enthusiasts (manual gearbox, track days, turbo cars).
+
+What I want back from you:
+  A. A visual style for the app: colours (hex), type scale, spacing, card
+     style, icons, and light/dark mode. Then a mockup or description for every
+     app screen listed below. Keep the same features in each screen, but you
+     may move them around, group them better, or merge screens. Say clearly
+     where each feature goes.
+  B. A design for every round-display screen listed below. Give positions in
+     pixels on the 240x240 circle (centre is 120,120; nothing outside a radius
+     of 120 is visible). Also give font sizes in pixels and colours. Keep
+     text away from the edge: a line at y=40 or y=200 can only be about 150
+     px wide.
+  C. Any new colour palettes / themes for the round display. Each palette has
+     6 colours: background, text, dim (labels, empty gauge track), accent
+     (main gauge), accent2 (second value), warning.
+  D. A short list of what you changed and why.
+
+Technical limits of the round display (please respect them):
+  - The display is driven by a small chip (ESP32-C3). It draws solid colours,
+    arcs, rings, lines, dots and text. Anti-aliased fonts are available in
+    sizes of about 9, 12, 18 and 24 pt, plus a 7-segment style digit font
+    (for big numbers). No images, photos, gradients or shadows.
+  - The display refreshes about 30 times a second, so animated arcs and needles
+    are fine. Keep it readable at a glance while driving: big numbers, high
+    contrast, at most 4 values at once.
+  - Units can be metric (km/h, °C, bar/kPa) or imperial (mph, °F, psi).
+
+----------------------------------------------------------------------
+THE ROUND DISPLAY: WHAT IT SHOWS TODAY
+----------------------------------------------------------------------
+Layouts (the user picks one; each has "slots" for values the user chooses):
+  - Gauge: a big 270° sweep arc with one big value in the middle (e.g. RPM),
+    and one small value at the bottom (slot 2).
+  - Dual: two values, top and bottom, each with a half arc on its own side.
+  - Quad: four values in quadrants (top-left, top-right, bottom-left,
+    bottom-right), each with a small arc.
+  - Minimal: one huge value with a full ring around the edge.
+  - Gear (for manuals): a big gear number, an RPM sweep, shift-up/down hints,
+    speed, and one small value. Shows "LEARNING GEARS" until it has learned
+    the gear ratios.
+  - Rev: a green-to-red segmented rev bar, big RPM, gear and speed, and one
+    small value.
+  A value turns the warning colour when it is out of range (e.g. overheating).
+
+Badges and overlays on top of any layout:
+  - "EV" badge at the top (hybrids, when the engine is off).
+  - Gear badge at the top (when the gear indicator is on).
+  - Shift light: the ring fills green to red and flashes at the shift RPM.
+  - Speed warning: "SPEED LIMIT" banner when over the user's set speed.
+  - Message popup from the phone (e.g. "0-100 km/h  7.84 s", alerts).
+  - Night dimming (lower backlight after sunset; the phone sends sunset times).
+  - Start-up sweep: the gauges run to full and back when the car starts.
+
+Status screens (no live data yet):
+  - Boot animation: arc sweep plus "OBD DASH" logo text.
+  - "SCAN FOR THE APP": a QR code to download the app on first start.
+  - "SEARCHING OBD...", "CONNECTING...", "STARTING ELM327",
+    "NO ADAPTER FOUND", "ADAPTER ERROR", "IGNITION OFF?",
+    "FINDING MAIN DISPLAY" (when it is a second, mirror display).
+  - "UPDATING" with a progress ring (firmware update from the phone).
+
+Performance mode (started from the app's Perf tab):
+  - Waiting: speed big in the middle, RPM below, with the header
+    "STOP TO START", then "READY - GO!" once the car has stopped.
+  - Timing: "TIMING" header, a big running timer (e.g. 6.4), the current speed
+    under it, and the last split reached (e.g. "0-60  4.21 s").
+  - Result (held until the next launch): "RESULT km/h" header, then a list of
+    every 10: 0-10, 0-20, 0-30 ... up to the top speed reached, with times,
+    5 rows per page, pages turning every 2.5 s with page dots. Under it,
+    "TOP 142 km/h" and "in 12.3 s" (the time it took to reach top speed).
+  - Brake test: a plain big-speed view.
+
+Second display: you can add a second round display that mirrors the main one,
+with its own layout.
+
+----------------------------------------------------------------------
+THE PHONE APP: SCREENS AND WHERE EVERYTHING IS TODAY
+----------------------------------------------------------------------
+First run: Connect screen
+  - "OBD Dash" title, Bluetooth on/off ("Turn on"), and a list of nearby
+    displays to connect to.
+
+Main screen (after connecting):
+  - Top app bar: the display name, an Updates button (with a badge when an
+    update is available), and a Settings button.
+  - A status line under the app bar: coloured dot + text. Examples:
+    "Car connected" (green), "Adapter OK, car not answering" (orange),
+    "Display disconnected · E203" (red). Tapping an error code explains it.
+    Shows "REC" while a trip is recording.
+  - An alert strip (red) for active warnings, e.g. "⚠ Coolant 112 °C".
+  - Bottom navigation with 5 tabs: Live | Perf | Display | Car | Trips.
+
+Tab 1: Live
+  - Grid of value cards, each with name, big number and unit. The values that
+    are on the round display come first; then every other value the car
+    supports (up to ~100: RPM, speed, coolant, intake temp, load, throttle,
+    MAF, boost, fuel trims, lambda, O2 sensors, battery voltage, fuel level,
+    oil temp, hybrid battery, DPF, estimated HP and torque, etc.).
+  - Tap a card to choose which display slot shows it.
+  - A gear card (manuals) showing the current gear.
+  - Values the car doesn't support are marked "Not on this car".
+
+Tab 2: Perf (performance timing)
+  - Test type switch: Acceleration / Braking. A big Start/Stop button.
+  - Live card: instruction text ("Come to a complete stop", "READY - floor
+    it"), then big speed, elapsed seconds and distance (m), then
+    acceleration (km/h/s), G-force, estimated power (hp), RPM and sample rate.
+  - Braking: choose the start speed (60/80/100/120 km/h).
+  - "This run": top speed with the time it took, then 0-20/40/60/80/100...
+    km/h, 0-60 mph, 1/8 mile, 1/4 mile and 1000 m (with trap speeds), plus
+    rolling times (60-100, 80-120 ...).
+  - "Every 10 km/h": 0-10, 0-20, 0-30 ... up to the top speed, plus the top
+    speed with its time.
+  - Charts of the last run: speed over time, and power vs RPM (a dyno-style
+    estimate).
+  - Best times, and a History list (expandable cards, delete).
+  - Safety note at the bottom.
+
+Tab 3: Display (set up the round display)
+  - Live round preview of the display at the top.
+  - "Send to display" button (when there are unsaved changes);
+    "Discard changes".
+  - Driving style chips: Performance, Track, Cruise, Eco, Style, Classic,
+    Night. Under them, a carousel of ready-made themes for that style (e.g.
+    Performance, Power, Turbo, Track Day, Racing, Manual, Rally Stage, Rev
+    Bar, Drift, Cruise, Neon Cruise, Ice Blue, Luxury, Eco, Hybrid, Sunset
+    Drive, Vapor, Retro LCD, Classic, Analog, White Face, Red Night,
+    Stealth...).
+  - Layout picker (Gauge, Dual, Quad, Minimal, Gear, Rev).
+  - Values on the display: one row per slot (e.g. "1 · Main gauge · RPM"),
+    tap to pick a value.
+  - Brightness slider; "Dim at night" switch + night brightness slider.
+  - Speed: "Match your car's speedometer": a correction slider (−15 % to
+    +20 %) and a "Set from my meter" button (drive steady, type what the car's
+    meter shows) + Reset.
+  - Display alerts: Shift light (+ RPM), Speed warning (+ km/h), Auto-sleep
+    when the engine is off, Start-up sweep.
+  - Multiple displays: this display is Main or Extra.
+  - Manual gearbox: Gear indicator, number of gears, shift hints (+ RPM),
+    "Gear ratios & calibration" (opens the Gears screen).
+  - Units: Imperial (mph, °F, psi).
+  - Colours (at the end): base palettes, accent swatches, and "Your own
+    colours": main, second, text and background, each with a colour picker
+    (swatches + hue/saturation/brightness sliders); "Use the theme colours
+    again".
+
+Tab 4: Car
+  - Car info: VIN, protocol, number of supported values, adapter, battery
+    voltage.
+  - Fault codes: "Read codes", "Clear codes" (with a confirmation), the list of
+    codes with descriptions, "Read freeze frame".
+  - Links: "Extra values for your car" (custom PIDs), "Battery health",
+    "Car features".
+  - Adapter: Reconnect, choose a Bluetooth adapter, or a Wi-Fi OBD adapter.
+
+  Opened from Car:
+  - Battery health: resting voltage, charging voltage, and the voltage dip at
+    engine start, each with a grade (good/weak/replace) and plain-language
+    text.
+  - Extra values: add custom/manufacturer PIDs (formula, decimals), import a
+    Torque PID list, save to the display.
+  - Car features: odometer + service reminder ("Service every X km", "Service
+    done today"); Toyota & Lexus hidden features (auto-lock, mirror folding,
+    window closing) as buttons; custom commands with an automatic trigger;
+    "Bus recorder": record what the car sends, add marks, to learn commands
+    from your own car.
+  - Gears: current gear (or "Clutch / coasting"), the learned ratio per gear
+    (rpm per km/h, km/h at 3000 rpm), live ratio, "Calibrate gears", "Reset
+    learning".
+
+Tab 5: Trips
+  - Recording on/off (auto-record when driving is a setting); while recording:
+    rows logged and errors.
+  - Saved trips list. Opening a trip shows: a map of the GPS route
+    (OpenStreetMap), charts of values over the trip, a "Drive report" (fault
+    codes with NEW markers, and a "Peaks" table with min/avg/max for every
+    value), errors during the trip, and Share CSV / Delete.
+
+Settings (gear icon, top right)
+  - Car: weight with driver, body shape (for the power estimate), diesel
+    engine, fuel price per litre.
+  - Alerts: overheating, battery & alternator, new fault codes.
+  - Trips: record trips automatically, record GPS route, log every value.
+  - Problems: "Error codes": the app's own error log (codes like E203) and what
+    every code means.
+
+Updates (icon, top right)
+  - Installed vs latest version for the app and for the display firmware, the
+    release notes, "Update", and a progress bar while the display updates over
+    Bluetooth.
+
+----------------------------------------------------------------------
+NOTES FOR THE DESIGNER
+----------------------------------------------------------------------
+- Used while driving: big touch targets, high contrast, dark mode first. The
+  Live and Perf tabs should work at a glance.
+- The Display tab is the longest screen today. Better grouping (for example
+  sub-pages or expandable sections) is welcome.
+- Keep the same names for things the round display shows (RESULT, TOP, TIMING,
+  READY - GO!) unless you have a clearly better wording.
+- Please return the result as structured text: one section per screen, with
+  the layout from top to bottom, and colours/sizes. That way it can be built
+  exactly as designed.
