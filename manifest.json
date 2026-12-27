@@ -1,0 +1,8 @@
+{
+  "version": "1.23.0",
+  "app": "1.23.0",
+  "fw": "1.19.0",
+  "fw_md5": "0ac48191a2436f633205a28138f64033",
+  "fw_size": 1925008,
+  "notes": "Talking to the car, rewritten. The display finds a car it has not seen before by itself, on every common kind of wiring, and comes back sooner after an engine start or a short dropout. More readings each second when several computers answer. Fault codes: it no longer says there are none when the car did not answer or the engine light is on. New page on the Car tab, How your car talks, which also says why a car does not answer. More values for Haval, Honda hybrids and newer cars. Please update the display too (firmware 1.19.0). Tested on simulated cars, not yet on a real one: tell us what your car does."
+}
